@@ -1,13 +1,8 @@
 import { magnitudeSpectrum, median, clamp } from "./fft.ts";
 import type { Finding } from "./types.ts";
 
-// Hann window coherent gain = 0.5 (sum of window / N).
-// For a one-sided real FFT, the amplitude of a tone at bin k is:
-//   |X[k]| / N  =  A * Hann_CG  =  A * 0.5
-// so the true amplitude is  A = (|X[k]| / N) / 0.5  = 2 * 10^(peakDb/20).
-// We also multiply by 2 for the one-sided (positive-frequency only) spectrum,
-// giving a total Hann correction factor of 4.
-// Using this factor makes the detected ampPercent match the true signal amplitude.
+// Hann window coherent gain correction: amplitude = 4 * 10^(peakDb/20).
+// See fft.ts comments; factor of 4 = 2 (one-sided) × 2 (Hann CG = 0.5).
 const HANN_CORRECTION = 4;
 
 /** Detects light flicker: a periodic brightness oscillation (2–15 Hz) in a camera feed.
@@ -15,7 +10,8 @@ const HANN_CORRECTION = 4;
  *  Steps:
  *  1. Darkness guard: reject if mean brightness < 5.
  *  2. Detrend: subtract mean.
- *  3. Resample timestamps → uniform 100 Hz grid via linear interpolation.
+ *  3. Resample timestamps → uniform 100 Hz grid, padded to next power of two
+ *     so the FFT has predictable bin spacing and needs no internal zero-padding.
  *  4. FFT with sampleRate=100; search 2–min(15, fps/2−1) Hz.
  *  5. Peak must be ≥ 6 dB above noise floor and ≥ 5 % amplitude relative to mean.
  *  6. Mains alias check: halve confidence if peak is within 0.5 Hz of an alias
@@ -48,9 +44,12 @@ export function detectFlicker(
     return { kind: "flicker", detected: false, confidence: 0, evidence: "" };
   }
 
-  const resampledLength = Math.max(2, Math.floor(duration * resampleRate));
-  const resampled = new Float32Array(resampledLength);
+  // Pad to the next power of two ≥ the natural sample count so the FFT has
+  // predictable bin spacing = resampleRate / N (no extra internal zero-padding).
+  const naturalLength = Math.max(2, Math.ceil(duration * resampleRate));
+  const resampledLength = nextPow2(Math.min(naturalLength, 65536));
 
+  const resampled = new Float32Array(resampledLength);
   for (let i = 0; i < resampledLength; i++) {
     const t = tStart + (i / resampledLength) * duration;
     const idx = findInterpolationIndex(timestamps, t);
@@ -63,7 +62,7 @@ export function detectFlicker(
       const t1 = timestamps[idx + 1];
       const frac = t1 > t0 ? (t - t0) / (t1 - t0) : 0;
       const v = brightness[idx] + frac * (brightness[idx + 1] - brightness[idx]);
-      resampled[i] = v - mean; // detrend (subtract mean)
+      resampled[i] = v - mean; // detrend
     }
   }
 
@@ -73,7 +72,9 @@ export function detectFlicker(
     return { kind: "flicker", detected: false, confidence: 0, evidence: "" };
   }
 
-  // Search band: 2 Hz up to min(15, fps/2 − 1) Hz
+  // Search band: 2 Hz up to min(15, fps/2 − 1) Hz.
+  // Use round (not ceil) for loBin: with power-of-two N, binHz ≈ 0.098 Hz at N=1024,
+  // so round(2/0.098) = 20 → bin 20 = 1.96 Hz ≈ 2 Hz (sub-bin precision).
   const maxSearchHz = Math.min(15, fps / 2 - 1);
   if (maxSearchHz < 2) {
     return { kind: "flicker", detected: false, confidence: 0, evidence: "" };
@@ -103,9 +104,7 @@ export function detectFlicker(
     return { kind: "flicker", detected: false, confidence: 0, evidence: "" };
   }
 
-  // Amplitude: apply Hann correction factor so the percentage reflects the true signal level.
-  // 10^(peakDb/20) gives |X[k]|/N; multiply by HANN_CORRECTION (4) to recover the
-  // original sine amplitude.
+  // Amplitude with Hann correction
   const ampLinear = HANN_CORRECTION * Math.pow(10, peakDb / 20);
   const ampPercent = (ampLinear / mean) * 100;
 
@@ -113,7 +112,8 @@ export function detectFlicker(
     return { kind: "flicker", detected: false, confidence: 0, evidence: "" };
   }
 
-  const peakFreqHz = (peakBin * resampleRate) / resampledLength;
+  // Correct frequency: bin index × Hz-per-bin (from the actual FFT size)
+  const peakFreqHz = peakBin * binHz;
 
   // Mains alias check
   const alias100 = mainsAlias(100, fps);
@@ -136,7 +136,7 @@ export function detectFlicker(
   return { kind: "flicker", detected: true, confidence, evidence };
 }
 
-/** Binary search for the last index where timestamps[i] <= t. */
+/** Binary search for the last index where timestamps[i] <= t. Returns -1 if t < first. */
 function findInterpolationIndex(timestamps: Float32Array, t: number): number {
   let lo = 0;
   let hi = timestamps.length - 1;
@@ -150,9 +150,14 @@ function findInterpolationIndex(timestamps: Float32Array, t: number): number {
   return lo;
 }
 
-/** Mains alias frequency for a signal at f Hz sampled at fps frames/sec.
- *  alias = |(f + fps/2) mod fps − fps/2|
- */
+/** Mains alias frequency for a signal at f Hz sampled at fps frames/sec. */
 function mainsAlias(f: number, fps: number): number {
   return Math.abs(((f + fps / 2) % fps) - fps / 2);
+}
+
+/** Smallest power of two ≥ n. */
+function nextPow2(n: number): number {
+  let p = 1;
+  while (p < n) p *= 2;
+  return p;
 }

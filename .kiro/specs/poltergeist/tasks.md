@@ -6,68 +6,68 @@ Build order: pure detectors and their tests first (no browser needed), then capt
 
 ## Day 1 — Detectors and tests
 
-- [ ] **1. Scaffold the project**
+- [x] **1. Scaffold the project**
   Set up Vite + React 19 + TypeScript strict, install `fast-check`, configure `node --test` in `package.json`,
   create the directory skeleton (`src/detect/`, `src/sense/`, `src/spirit/`, `src/cases/`, `src/ui/`, `test/`).
   _Requirements: 10.1_
 
-- [ ] **2. Define shared types**
+- [x] **2. Define shared types**
   Write `src/detect/types.ts`: `FindingKind` union and `Finding` interface.
   _Requirements: 2.1, 3.1, 4.1, 5.3_
 
-- [ ] **3. Implement the FFT**
+- [x] **3. Implement the FFT**
   Write `src/detect/fft.ts`: radix-2 Cooley-Tukey FFT, Hann window, magnitude in dB. Export `magnitudeSpectrum`.
   _Requirements: 2.1, 3.1, 5.3_
 
-- [ ] **4. Write test helpers**
+- [x] **4. Write test helpers**
   Write `test/helpers.ts`: `sineTone`, `harmonics`, `whiteNoise`, `pinkNoise`, `clickTrain`, `brightnessWave`
   synthesisers.
   _Requirements: (supports all detector tests)_
 
-- [ ] **5. Implement the hum detector**
+- [x] **5. Implement the hum detector**
   Write `src/detect/hum.ts`: local floor (median of 30–400 Hz bins), Path A (fundamental ≥ 15 dB + one harmonic
   ≥ 10 dB) and Path B (two harmonics each ≥ 12 dB, phone roll-off case), single-winner selection between 50 and
   60 Hz, confidence formula, evidence string.
   _Requirements: 2.1_
 
-- [ ] **6. Property tests for hum**
+- [x] **6. Property tests for hum**
   Write `test/hum.test.ts`: all nine properties from design §8.1, including roll-off path, single-frequency
   rule, and pink/brown noise rejection.
   _Requirements: 2.1_
 
-- [ ] **7. Implement the whine detector**
+- [x] **7. Implement the whine detector**
   Write `src/detect/whine.ts`: upper bound `min(18000, sampleRate/2 − 1000)` Hz, local floor, peak ≥ 20 dB
   above floor, bandwidth ≤ 500 Hz, confidence formula, evidence string.
   _Requirements: 3.1_
 
-- [ ] **8. Property tests for whine**
+- [x] **8. Property tests for whine**
   Write `test/whine.test.ts`: all nine properties from design §8.2, including 44100 Hz and 48000 Hz sample
   rate cases and 12 kHz fixed-tone cases.
   _Requirements: 3.1_
 
-- [ ] **9. Implement the drip detector**
+- [x] **9. Implement the drip detector**
   Write `src/detect/drip.ts`: 10 ms RMS frames, threshold at median × 3.16 (10 dB), 100 ms lockout
   peak-picking, require ≥ 4 clicks, median interval 0.3–4.0 s, jitter ≤ 15 %, confidence formula,
   evidence string.
   _Requirements: 4.1_
 
-- [ ] **10. Property tests for drip**
+- [x] **10. Property tests for drip**
   Write `test/drip.test.ts`: all eight properties from design §8.3, using the updated 0.3–4.0 s range and
   ≥ 4 click minimum.
   _Requirements: 4.1_
 
-- [ ] **11. Implement the flicker detector**
+- [x] **11. Implement the flicker detector**
   Write `src/detect/flicker.ts`: darkness guard, detrend, 100 Hz resample, FFT, search capped at
   `min(15, fps/2 − 1)` Hz, amplitude ≥ 5 %, mains alias check (100/120 Hz at measured fps, halve confidence
   if within 0.5 Hz), evidence string.
   _Requirements: 5.3_
 
-- [ ] **12. Property tests for flicker**
+- [x] **12. Property tests for flicker**
   Write `test/flicker.test.ts`: all nine properties from design §8.4, including fps-limited band edge,
   above-band rejection at fps=120, and the mains alias property.
   _Requirements: 5.3_
 
-- [ ] **13. Verify all detector tests pass**
+- [x] **13. Verify all detector tests pass**
   Run `npm test`. All properties must pass with 0 failures before proceeding.
   _Requirements: 2.1, 3.1, 4.1, 5.3_
 

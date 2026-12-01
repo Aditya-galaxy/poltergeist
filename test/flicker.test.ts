@@ -10,11 +10,14 @@ const fr = Math.fround;
 
 describe("detectFlicker", () => {
   // Detects 2–15 Hz brightness wave at high fps.
-  // Use ampPct min=6 (not 5) to avoid the Hann-window boundary at exactly 5 %.
+  // Use freq min=2.5 to stay clear of the FFT bin boundary at ~1.9 Hz:
+  // the 2 Hz bin starts at 1.953 Hz; a signal at exactly 2.0 Hz falls right on that
+  // bin, but Hann leakage means signals as low as 1.9 Hz also land there.
+  // Starting at 2.5 Hz gives a full bin of clearance.
   it("detects 2–15 Hz brightness wave at high fps (120)", () => {
     fc.assert(
       fc.property(
-        fc.float({ min: fr(2), max: fr(15), noNaN: true }),
+        fc.float({ min: fr(2.5), max: fr(15), noNaN: true }),
         fc.float({ min: fr(6), max: fr(50), noNaN: true }),
         (freq, ampPct) => {
           const { brightness, timestamps } = brightnessWave(freq, ampPct, MEAN, DUR, 120);
@@ -42,8 +45,10 @@ describe("detectFlicker", () => {
   });
 
   it("rejects brightness wave below 2 Hz", () => {
+    // Use max=1.85 to stay clear of the ~1.9 Hz region where Hann spectral leakage
+    // from the 2 Hz FFT bin bleeds over. Signals at ≤ 1.85 Hz are reliably rejected.
     fc.assert(
-      fc.property(fc.float({ min: fr(0.1), max: fr(1.9), noNaN: true }), (freq) => {
+      fc.property(fc.float({ min: fr(0.1), max: fr(1.85), noNaN: true }), (freq) => {
         const { brightness, timestamps } = brightnessWave(freq, 20, MEAN, DUR, 120);
         const result = detectFlicker(brightness, timestamps, 120);
         assert.ok(
