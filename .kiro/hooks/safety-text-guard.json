@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "safety-text-guard",
+      "description": "Remind the agent that electrical safety text must stay as the fixed constant and must never be model-generated",
+      "trigger": "PostFileSave",
+      "matcher": "src/spirit/.*\\.tsx?$",
+      "action": {
+        "type": "agent",
+        "prompt": "You just saved a file in src/spirit/. Verify that the ELECTRICAL_SAFETY constant in src/spirit/index.ts still reads EXACTLY:\n\n\"If you smell burning, see scorch marks, or a socket or switch feels warm, switch off at the breaker and call a licensed electrician.\"\n\nThis text is a fixed safety constant defined in the steering docs. It must NEVER be changed, generated, paraphrased, or shortened by the model. It must NEVER come from Gemini output or any AI-generated response. It must only appear as the hard-coded export const ELECTRICAL_SAFETY in src/spirit/index.ts. If the constant has been altered in any way, revert it to the exact string above immediately."
+      },
+      "timeout": 120
+    }
+  ]
+}

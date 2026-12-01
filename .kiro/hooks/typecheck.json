@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "typecheck",
+      "description": "Run TypeScript type-check whenever any .ts or .tsx file under src/ is saved",
+      "trigger": "PostFileSave",
+      "matcher": "src/.*\\.tsx?$",
+      "action": {
+        "type": "command",
+        "command": "npx tsc -b --pretty false"
+      },
+      "timeout": 120
+    }
+  ]
+}

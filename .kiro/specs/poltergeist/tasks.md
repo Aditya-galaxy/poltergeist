@@ -71,9 +71,12 @@ Build order: pure detectors and their tests first (no browser needed), then capt
   Run `npm test`. All properties must pass with 0 failures before proceeding.
   _Requirements: 2.1, 3.1, 4.1, 5.3_
 
-- [ ] **14. Add agent hook for automatic test runs**
-  Write `.kiro/agents/test-on-detect-change.md`: a Kiro agent hook that runs `npm test` whenever any file
-  under `src/detect/` or `test/` is modified, so detector regressions are caught immediately.
+- [x] **14. Add Kiro hooks for automatic test runs and type-checking**
+  Created three hook files in `.kiro/hooks/` using the v1 schema:
+  - `.kiro/hooks/test-detectors.json`: PostFileSave on `src/detect/` or `test/` → runs `npm test --silent`.
+  - `.kiro/hooks/typecheck.json`: PostFileSave on `src/**/*.ts(x)` → runs `npx tsc -b --pretty false`.
+  - `.kiro/hooks/safety-text-guard.json`: PostFileSave on `src/spirit/` → agent prompt enforcing the fixed `ELECTRICAL_SAFETY` constant.
+  Deleted the invalid `.kiro/agents/test-on-detect-change.md`.
   _Requirements: 2.1, 3.1, 4.1, 5.3_
 
 ---

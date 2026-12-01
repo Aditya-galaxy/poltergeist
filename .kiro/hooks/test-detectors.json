@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "test-detectors",
+      "description": "Run npm test whenever a detector source or test file is saved",
+      "trigger": "PostFileSave",
+      "matcher": "src/detect/.*\\.tsx?$|test/.*\\.tsx?$",
+      "action": {
+        "type": "command",
+        "command": "npm test --silent"
+      },
+      "timeout": 120
+    }
+  ]
+}

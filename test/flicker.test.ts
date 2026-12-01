@@ -1,0 +1,145 @@
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+import * as fc from "fast-check";
+import { detectFlicker } from "../src/detect/flicker.ts";
+import { brightnessWave } from "./helpers.ts";
+
+const MEAN = 128;
+const DUR = 10; // seconds
+
+describe("detectFlicker", () => {
+  it("detects 2–15 Hz brightness wave at high fps (120)", () => {
+    fc.assert(
+      fc.property(
+        fc.float({ min: 2, max: 15 }),
+        fc.float({ min: 5, max: 50 }),
+        (freq, ampPct) => {
+          const { brightness, timestamps } = brightnessWave(freq, ampPct, MEAN, DUR, 120);
+          const result = detectFlicker(brightness, timestamps, 120);
+          assert.ok(
+            result.detected,
+            `expected detected=true for ${freq.toFixed(2)} Hz, ${ampPct.toFixed(1)} %, evidence: ${result.evidence}`,
+          );
+          return true;
+        },
+      ),
+      { numRuns: 30 },
+    );
+  });
+
+  it("detects at fps-limited band edge (14 Hz at fps=30, maxSearch=14)", () => {
+    // maxSearchHz = min(15, 30/2 − 1) = min(15, 14) = 14
+    // A 14 Hz wave should be found (at the edge of the search band)
+    const freq = 14;
+    const { brightness, timestamps } = brightnessWave(freq, 20, MEAN, DUR, 30);
+    const result = detectFlicker(brightness, timestamps, 30);
+    assert.ok(
+      result.detected,
+      `expected detected=true for ${freq} Hz at fps=30, evidence: ${result.evidence}`,
+    );
+  });
+
+  it("rejects brightness wave below 2 Hz", () => {
+    fc.assert(
+      fc.property(fc.float({ min: 0.1, max: 1.9 }), (freq) => {
+        const { brightness, timestamps } = brightnessWave(freq, 20, MEAN, DUR, 120);
+        const result = detectFlicker(brightness, timestamps, 120);
+        assert.ok(
+          !result.detected,
+          `expected detected=false for ${freq.toFixed(2)} Hz, evidence: ${result.evidence}`,
+        );
+        return true;
+      }),
+      { numRuns: 20 },
+    );
+  });
+
+  it("rejects brightness wave above fps/2−1 (above search band)", () => {
+    // At fps=120, maxSearchHz = min(15, 59) = 15. A 60 Hz wave (fps/2) is above search band.
+    const fps = 120;
+    const freq = fps / 2; // 60 Hz
+    const { brightness, timestamps } = brightnessWave(freq, 20, MEAN, DUR, fps);
+    const result = detectFlicker(brightness, timestamps, fps);
+    assert.ok(
+      !result.detected,
+      `expected detected=false for ${freq} Hz at fps=${fps}, evidence: ${result.evidence}`,
+    );
+  });
+
+  it("rejects amplitude < 5%", () => {
+    fc.assert(
+      fc.property(fc.float({ min: 0.1, max: 4.9 }), (ampPct) => {
+        const { brightness, timestamps } = brightnessWave(8, ampPct, MEAN, DUR, 120);
+        const result = detectFlicker(brightness, timestamps, 120);
+        assert.ok(
+          !result.detected,
+          `expected detected=false for ampPct=${ampPct.toFixed(2)} %, evidence: ${result.evidence}`,
+        );
+        return true;
+      }),
+      { numRuns: 20 },
+    );
+  });
+
+  it("rejects constant brightness (flat signal)", () => {
+    const brightness = new Float32Array(DUR * 30).fill(MEAN);
+    const timestamps = Float32Array.from({ length: DUR * 30 }, (_, i) => i / 30);
+    const result = detectFlicker(brightness, timestamps, 30);
+    assert.ok(!result.detected, `expected detected=false for flat signal`);
+  });
+
+  it("rejects too-dark scene (mean brightness < 5)", () => {
+    const { brightness, timestamps } = brightnessWave(8, 20, 2, DUR, 120);
+    const result = detectFlicker(brightness, timestamps, 120);
+    assert.ok(!result.detected, `expected detected=false for dark scene, evidence: ${result.evidence}`);
+  });
+
+  it("mains alias detected with halved confidence (100 Hz aliased at fps=30)", () => {
+    // alias(100, 30) = |(100 + 15) mod 30 − 15| = |115 mod 30 − 15| = |25 − 15| = 10 Hz
+    // So a 10 Hz wave at fps=30 is a mains alias
+    const fps = 30;
+    const aliasFreq = Math.abs(((100 + fps / 2) % fps) - fps / 2); // = 10
+    const { brightness, timestamps } = brightnessWave(aliasFreq, 25, MEAN, DUR, fps);
+    const result = detectFlicker(brightness, timestamps, fps);
+    assert.ok(result.detected, `expected detected=true for mains alias, evidence: ${result.evidence}`);
+    assert.ok(
+      result.confidence <= 0.5,
+      `expected confidence ≤ 0.5 for mains alias, got ${result.confidence}, evidence: ${result.evidence}`,
+    );
+    assert.ok(
+      result.evidence.includes("mains ripple"),
+      `expected "mains ripple" in evidence, got: ${result.evidence}`,
+    );
+  });
+
+  it("confidence is always in [0, 1]", () => {
+    fc.assert(
+      fc.property(
+        fc.oneof(
+          fc.constant(null).map(() => {
+            const brightness = new Float32Array(DUR * 30).fill(MEAN);
+            const timestamps = Float32Array.from({ length: DUR * 30 }, (_, i) => i / 30);
+            return { brightness, timestamps, fps: 30 };
+          }),
+          fc.float({ min: 2, max: 15 }).map((f) => {
+            const { brightness, timestamps } = brightnessWave(f, 20, MEAN, DUR, 120);
+            return { brightness, timestamps, fps: 120 };
+          }),
+          fc.float({ min: 0.1, max: 1.9 }).map((f) => {
+            const { brightness, timestamps } = brightnessWave(f, 20, MEAN, DUR, 30);
+            return { brightness, timestamps, fps: 30 };
+          }),
+        ),
+        ({ brightness, timestamps, fps }) => {
+          const result = detectFlicker(brightness, timestamps, fps);
+          assert.ok(
+            result.confidence >= 0 && result.confidence <= 1,
+            `confidence out of range: ${result.confidence}`,
+          );
+          return true;
+        },
+      ),
+      { numRuns: 50 },
+    );
+  });
+});
