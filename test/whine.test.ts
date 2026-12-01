@@ -46,7 +46,7 @@ describe("detectWhine", () => {
 
   it("rejects white noise", () => {
     fc.assert(
-      fc.property(fc.float({ min: fround(0.01), max: fround(0.5) }), (amp) => {
+      fc.property(fc.float({ min: fround(0.01), max: fround(0.5), noNaN: true }), (amp) => {
         const sig = whiteNoise(DUR, 48000, amp);
         const result = detectWhine(sig, 48000);
         assert.ok(!result.detected, `expected detected=false for white noise, evidence: ${result.evidence}`);
@@ -105,7 +105,7 @@ describe("detectWhine", () => {
         fc.oneof(
           fc.constant(new Float32Array(Math.round(DUR * 48000))),
           fc.integer({ min: 8000, max: 18000 }).map((f) => sineTone(f, DUR, 48000, 0.6)),
-          fc.float({ min: fround(0.01), max: fround(0.5) }).map((a) => whiteNoise(DUR, 48000, a)),
+          fc.float({ min: fround(0.01), max: fround(0.5), noNaN: true }).map((a) => whiteNoise(DUR, 48000, a)),
         ),
         (sig) => {
           const result = detectWhine(sig, 48000);

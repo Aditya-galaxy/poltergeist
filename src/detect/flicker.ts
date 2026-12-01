@@ -1,6 +1,15 @@
 import { magnitudeSpectrum, median, clamp } from "./fft.ts";
 import type { Finding } from "./types.ts";
 
+// Hann window coherent gain = 0.5 (sum of window / N).
+// For a one-sided real FFT, the amplitude of a tone at bin k is:
+//   |X[k]| / N  =  A * Hann_CG  =  A * 0.5
+// so the true amplitude is  A = (|X[k]| / N) / 0.5  = 2 * 10^(peakDb/20).
+// We also multiply by 2 for the one-sided (positive-frequency only) spectrum,
+// giving a total Hann correction factor of 4.
+// Using this factor makes the detected ampPercent match the true signal amplitude.
+const HANN_CORRECTION = 4;
+
 /** Detects light flicker: a periodic brightness oscillation (2–15 Hz) in a camera feed.
  *
  *  Steps:
@@ -44,7 +53,6 @@ export function detectFlicker(
 
   for (let i = 0; i < resampledLength; i++) {
     const t = tStart + (i / resampledLength) * duration;
-    // Linear interpolation over original timestamps
     const idx = findInterpolationIndex(timestamps, t);
     if (idx < 0) {
       resampled[i] = brightness[0] - mean;
@@ -68,7 +76,6 @@ export function detectFlicker(
   // Search band: 2 Hz up to min(15, fps/2 − 1) Hz
   const maxSearchHz = Math.min(15, fps / 2 - 1);
   if (maxSearchHz < 2) {
-    // fps too low to detect anything in the 2–15 Hz band
     return { kind: "flicker", detected: false, confidence: 0, evidence: "" };
   }
 
@@ -96,8 +103,10 @@ export function detectFlicker(
     return { kind: "flicker", detected: false, confidence: 0, evidence: "" };
   }
 
-  // Convert dB magnitude back to linear amplitude, then express as % of mean
-  const ampLinear = Math.pow(10, peakDb / 20);
+  // Amplitude: apply Hann correction factor so the percentage reflects the true signal level.
+  // 10^(peakDb/20) gives |X[k]|/N; multiply by HANN_CORRECTION (4) to recover the
+  // original sine amplitude.
+  const ampLinear = HANN_CORRECTION * Math.pow(10, peakDb / 20);
   const ampPercent = (ampLinear / mean) * 100;
 
   if (ampPercent < 5) {

@@ -12,14 +12,12 @@ import {
 
 const SR = 48000;
 const DUR = 3; // seconds
-
-// fast-check v3 requires 32-bit float boundaries
-const fround = Math.fround;
+const fr = Math.fround;
 
 describe("detectHum", () => {
   it("detects 50 Hz tone with harmonic", () => {
     fc.assert(
-      fc.property(fc.float({ min: fround(0.3), max: fround(1.0) }), (amp) => {
+      fc.property(fc.float({ min: fr(0.3), max: fr(1.0), noNaN: true }), (amp) => {
         const sig = harmonics(50, 3, SR, DUR, amp);
         const result = detectHum(sig, SR);
         assert.ok(result.detected, `expected detected=true, evidence: ${result.evidence}`);
@@ -31,7 +29,7 @@ describe("detectHum", () => {
 
   it("detects 60 Hz tone with harmonic", () => {
     fc.assert(
-      fc.property(fc.float({ min: fround(0.3), max: fround(1.0) }), (amp) => {
+      fc.property(fc.float({ min: fr(0.3), max: fr(1.0), noNaN: true }), (amp) => {
         const sig = harmonics(60, 3, SR, DUR, amp);
         const result = detectHum(sig, SR);
         assert.ok(result.detected, `expected detected=true, evidence: ${result.evidence}`);
@@ -42,18 +40,15 @@ describe("detectHum", () => {
   });
 
   it("detects via roll-off path (two harmonics of 50 Hz, no fundamental)", () => {
-    // 100 Hz (2nd harmonic) + 150 Hz (3rd harmonic) of 50 Hz at amplitude 0.8.
-    // No 50 Hz tone present. The detector must pick 50 Hz via Path B, not 60 Hz.
-    // Note: 100 Hz is also the 2nd harmonic of 50 Hz but the 1st of 100 Hz — it is NOT
-    // a harmonic of 60 Hz (which are 120, 180). So 100+150 Hz should → 50 Hz Path B.
+    // 100 Hz (2nd harmonic) + 150 Hz (3rd harmonic) of 50 Hz — no 50 Hz tone.
+    // 100/150 are unique to the 50 Hz series; 60 Hz harmonics are 120/180.
     fc.assert(
       fc.property(fc.constant(null), () => {
-        const h2 = sineTone(100, DUR, SR, 0.8); // 2nd harmonic of 50 Hz
-        const h3 = sineTone(150, DUR, SR, 0.8); // 3rd harmonic of 50 Hz
+        const h2 = sineTone(100, DUR, SR, 0.8);
+        const h3 = sineTone(150, DUR, SR, 0.8);
         const sig = addSignals(h2, h3);
         const result = detectHum(sig, SR);
         assert.ok(result.detected, `expected detected=true via roll-off, evidence: ${result.evidence}`);
-        // 100/150 are unique to 50 Hz series; 60 Hz harmonics are 120/180
         assert.ok(
           result.evidence.includes("50"),
           `evidence should reference 50 Hz, got: ${result.evidence}`,
@@ -75,7 +70,7 @@ describe("detectHum", () => {
           const has50 = result.evidence.startsWith("50");
           const has60 = result.evidence.startsWith("60");
           assert.ok(has50 || has60, `evidence must start with either 50 or 60: ${result.evidence}`);
-          assert.ok(!(has50 && has60), `evidence must not start with both: ${result.evidence}`);
+          assert.ok(!(has50 && has60), `must not start with both: ${result.evidence}`);
         }
         return true;
       }),
@@ -85,7 +80,7 @@ describe("detectHum", () => {
 
   it("rejects white noise", () => {
     fc.assert(
-      fc.property(fc.float({ min: fround(0.01), max: fround(0.5) }), (amp) => {
+      fc.property(fc.float({ min: fr(0.01), max: fr(0.5), noNaN: true }), (amp) => {
         const sig = whiteNoise(DUR, SR, amp);
         const result = detectHum(sig, SR);
         assert.ok(!result.detected, `expected detected=false for white noise, evidence: ${result.evidence}`);
@@ -97,7 +92,7 @@ describe("detectHum", () => {
 
   it("rejects pink/brown noise (strong low end)", () => {
     fc.assert(
-      fc.property(fc.float({ min: fround(0.1), max: fround(1.0) }), (amp) => {
+      fc.property(fc.float({ min: fr(0.1), max: fr(1.0), noNaN: true }), (amp) => {
         const sig = pinkNoise(DUR, SR, amp);
         const result = detectHum(sig, SR);
         assert.ok(!result.detected, `expected detected=false for pink noise, evidence: ${result.evidence}`);
@@ -116,7 +111,6 @@ describe("detectHum", () => {
   it("rejects out-of-band tone (200–2000 Hz pure tone)", () => {
     fc.assert(
       fc.property(fc.integer({ min: 200, max: 2000 }), (freq) => {
-        // Skip exact harmonics of 50/60 that happen to fall in-band
         if ([50, 60, 100, 120, 150, 180].includes(freq)) return true;
         const sig = sineTone(freq, DUR, SR, 0.7);
         const result = detectHum(sig, SR);
@@ -132,8 +126,8 @@ describe("detectHum", () => {
       fc.property(
         fc.oneof(
           fc.constant(new Float32Array(SR * DUR)),
-          fc.float({ min: fround(0.1), max: fround(1.0) }).map((a) => harmonics(50, 3, SR, DUR, a)),
-          fc.float({ min: fround(0.1), max: fround(1.0) }).map((a) => whiteNoise(DUR, SR, a)),
+          fc.float({ min: fr(0.1), max: fr(1.0), noNaN: true }).map((a) => harmonics(50, 3, SR, DUR, a)),
+          fc.float({ min: fr(0.1), max: fr(1.0), noNaN: true }).map((a) => whiteNoise(DUR, SR, a)),
         ),
         (sig) => {
           const result = detectHum(sig, SR);
