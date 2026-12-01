@@ -2,13 +2,13 @@
 
 ## 1. EVP Recorder — microphone capture
 
-**1.1** As a user, I want to start a 10-second microphone recording so I can capture sounds I cannot explain.
+**1.1** As a user, I want to start a 15-second microphone recording so I can capture sounds I cannot explain.
 
 - WHEN the user taps "Record" and microphone permission is granted, THE SYSTEM SHALL capture raw PCM audio at the
   device's native sample rate with `echoCancellation`, `noiseSuppression`, and `autoGainControl` all disabled.
 - WHILE recording is in progress, THE SYSTEM SHALL display a live spectrogram updated at least 10 times per second
   using a Web Audio `AnalyserNode`.
-- WHEN 10 seconds have elapsed, THE SYSTEM SHALL stop capture, store the full PCM buffer in memory, and run all
+- WHEN 15 seconds have elapsed, THE SYSTEM SHALL stop capture, store the full PCM buffer in memory, and run all
   three audio detectors (hum, whine, drip) on it.
 
 **1.2** As a user, I want to know if microphone permission was denied so I understand why recording did not start.
@@ -22,11 +22,16 @@
 
 **2.1** As a user, I want to know whether a mains hum is present so I can decide whether to call an electrician.
 
-- WHEN the PCM buffer contains a tone at 50 Hz or 60 Hz that is at least 15 dB above the median spectral floor,
-  with at least one harmonic (100/150 Hz or 120/180 Hz) also elevated by at least 10 dB above the floor, THE SYSTEM
-  SHALL return a `Finding` with `kind: "hum"`, `detected: true`, `confidence` in [0, 1], and an `evidence` string
-  naming the fundamental frequency, its level above floor, and which harmonics were confirmed.
-- WHEN no such tone is present, THE SYSTEM SHALL return a `Finding` with `detected: false`.
+- WHEN the PCM buffer contains a tone at 50 Hz or 60 Hz that is at least 15 dB above the local spectral floor
+  (median of 30–400 Hz) with at least one harmonic (100/150 Hz or 120/180 Hz) also elevated by at least 10 dB
+  above that floor, THE SYSTEM SHALL return a `Finding` with `kind: "hum"`, `detected: true`, `confidence` in
+  [0, 1], and an `evidence` string naming the fundamental frequency, its level above floor, and which harmonics
+  were confirmed.
+- WHEN the PCM buffer contains no strong fundamental at 50 or 60 Hz but at least two harmonics of either frequency
+  are each at least 12 dB above the local floor (phone microphone roll-off case), THE SYSTEM SHALL also return a
+  `Finding` with `detected: true`.
+- THE SYSTEM SHALL report at most one frequency (50 Hz or 60 Hz) per recording, choosing whichever scores higher.
+- WHEN neither condition is met, THE SYSTEM SHALL return a `Finding` with `detected: false`.
 
 **2.2** As a user, I want safety advice whenever a mains hum is detected so I know what to do if there is a risk.
 
@@ -40,10 +45,10 @@
 
 **3.1** As a user, I want to know whether a coil whine is present so I can find the faulty charger or power brick.
 
-- WHEN the PCM buffer contains a steady, narrow-band tone between 8 kHz and 18 kHz that is at least 20 dB above the
-  local spectral floor and whose bandwidth at –6 dB is no more than 500 Hz, THE SYSTEM SHALL return a `Finding` with
-  `kind: "whine"`, `detected: true`, `confidence` in [0, 1], and an `evidence` string naming the peak frequency and
-  its level above the floor.
+- WHEN the PCM buffer contains a steady, narrow-band tone between 8 kHz and `min(18 kHz, sampleRate/2 − 1 kHz)`
+  that is at least 20 dB above the local spectral floor and whose bandwidth at –6 dB is no more than 500 Hz, THE
+  SYSTEM SHALL return a `Finding` with `kind: "whine"`, `detected: true`, `confidence` in [0, 1], and an
+  `evidence` string naming the peak frequency and its level above the floor.
 - WHEN no such tone is present, THE SYSTEM SHALL return a `Finding` with `detected: false`.
 
 ---
@@ -52,10 +57,10 @@
 
 **4.1** As a user, I want to know whether a dripping sound is present so I can find a leaking tap or pipe.
 
-- WHEN the PCM buffer contains sharp transients (local peak-to-RMS ratio ≥ 10 dB over a 10 ms window) repeating at
-  a steady interval between 0.3 s and 10 s with inter-event jitter ≤ 15 %, THE SYSTEM SHALL return a `Finding` with
-  `kind: "drip"`, `detected: true`, `confidence` in [0, 1], and an `evidence` string naming the estimated interval
-  and the number of clicks detected.
+- WHEN the PCM buffer contains sharp transients (local peak-to-RMS ratio ≥ 10 dB over a 10 ms window) with at
+  least 4 such transients repeating at a steady interval between 0.3 s and 4 s with inter-event jitter ≤ 15 %,
+  THE SYSTEM SHALL return a `Finding` with `kind: "drip"`, `detected: true`, `confidence` in [0, 1], and an
+  `evidence` string naming the estimated interval and the number of clicks detected.
 - WHEN no repeating transient pattern is present, THE SYSTEM SHALL return a `Finding` with `detected: false`.
 
 ---
@@ -68,8 +73,8 @@ identify a failing bulb or bad dimmer.
 - WHEN the user taps "Watch" and camera permission is granted, THE SYSTEM SHALL capture video frames for 10 seconds
   and compute the mean brightness of a centred 25 % region of each frame using a canvas.
 - WHILE capture is in progress, THE SYSTEM SHALL display a live brightness graph updated at the frame rate.
-- WHEN 10 seconds have elapsed, THE SYSTEM SHALL run the flicker detector on the brightness series and its
-  corresponding timestamps.
+- WHEN 10 seconds have elapsed, THE SYSTEM SHALL run the flicker detector on the brightness series, its
+  corresponding timestamps, and the measured frame rate.
 
 **5.2** As a user, I want to know if camera permission was denied.
 
@@ -78,9 +83,13 @@ identify a failing bulb or bad dimmer.
 
 **5.3** As a user, I want to know whether the light is flickering at a problematic frequency.
 
-- WHEN the brightness series contains a periodic oscillation between 2 Hz and 15 Hz whose peak-to-peak amplitude is
-  at least 5 % of the mean brightness, THE SYSTEM SHALL return a `Finding` with `kind: "flicker"`, `detected: true`,
-  `confidence` in [0, 1], and an `evidence` string naming the dominant frequency and amplitude percentage.
+- WHEN the brightness series contains a periodic oscillation between 2 Hz and `min(15, fps/2 − 1)` Hz whose
+  peak-to-peak amplitude is at least 5 % of the mean brightness, THE SYSTEM SHALL return a `Finding` with
+  `kind: "flicker"`, `detected: true`, `confidence` in [0, 1], and an `evidence` string naming the dominant
+  frequency and amplitude percentage.
+- WHEN that peak frequency is within 0.5 Hz of an alias of 100 Hz or 120 Hz at the measured frame rate, THE
+  SYSTEM SHALL still return `detected: true` but with `confidence` halved and an `evidence` string noting
+  "may be normal mains ripple seen by the camera".
 - WHEN no such oscillation is present, THE SYSTEM SHALL return a `Finding` with `detected: false`.
 
 **5.4** As a user, I want safety advice whenever a flicker is detected.

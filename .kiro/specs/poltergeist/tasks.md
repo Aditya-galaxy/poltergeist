@@ -20,64 +20,78 @@ Build order: pure detectors and their tests first (no browser needed), then capt
   _Requirements: 2.1, 3.1, 5.3_
 
 - [ ] **4. Write test helpers**
-  Write `test/helpers.ts`: `sineTone`, `harmonics`, `whiteNoise`, `clickTrain`, `brightnessWave` synthesisers.
+  Write `test/helpers.ts`: `sineTone`, `harmonics`, `whiteNoise`, `pinkNoise`, `clickTrain`, `brightnessWave`
+  synthesisers.
   _Requirements: (supports all detector tests)_
 
 - [ ] **5. Implement the hum detector**
-  Write `src/detect/hum.ts`: median floor, 50/60 Hz peak check at ≥ 15 dB, harmonic confirmation at ≥ 10 dB,
-  confidence formula, evidence string.
+  Write `src/detect/hum.ts`: local floor (median of 30–400 Hz bins), Path A (fundamental ≥ 15 dB + one harmonic
+  ≥ 10 dB) and Path B (two harmonics each ≥ 12 dB, phone roll-off case), single-winner selection between 50 and
+  60 Hz, confidence formula, evidence string.
   _Requirements: 2.1_
 
 - [ ] **6. Property tests for hum**
-  Write `test/hum.test.ts`: all seven properties from design §8.1.
+  Write `test/hum.test.ts`: all nine properties from design §8.1, including roll-off path, single-frequency
+  rule, and pink/brown noise rejection.
   _Requirements: 2.1_
 
 - [ ] **7. Implement the whine detector**
-  Write `src/detect/whine.ts`: 8–18 kHz local floor, peak ≥ 20 dB above floor, bandwidth ≤ 500 Hz,
-  confidence formula, evidence string.
+  Write `src/detect/whine.ts`: upper bound `min(18000, sampleRate/2 − 1000)` Hz, local floor, peak ≥ 20 dB
+  above floor, bandwidth ≤ 500 Hz, confidence formula, evidence string.
   _Requirements: 3.1_
 
 - [ ] **8. Property tests for whine**
-  Write `test/whine.test.ts`: all six properties from design §8.2.
+  Write `test/whine.test.ts`: all nine properties from design §8.2, including 44100 Hz and 48000 Hz sample
+  rate cases and 12 kHz fixed-tone cases.
   _Requirements: 3.1_
 
 - [ ] **9. Implement the drip detector**
-  Write `src/detect/drip.ts`: 10 ms RMS frames, threshold at 10× median, 100 ms lockout peak-picking,
-  median interval 0.3–10 s, jitter ≤ 15 %, confidence formula, evidence string.
+  Write `src/detect/drip.ts`: 10 ms RMS frames, threshold at median × 3.16 (10 dB), 100 ms lockout
+  peak-picking, require ≥ 4 clicks, median interval 0.3–4.0 s, jitter ≤ 15 %, confidence formula,
+  evidence string.
   _Requirements: 4.1_
 
 - [ ] **10. Property tests for drip**
-  Write `test/drip.test.ts`: all eight properties from design §8.3.
+  Write `test/drip.test.ts`: all eight properties from design §8.3, using the updated 0.3–4.0 s range and
+  ≥ 4 click minimum.
   _Requirements: 4.1_
 
 - [ ] **11. Implement the flicker detector**
-  Write `src/detect/flicker.ts`: darkness guard, detrend, 100 Hz resample, FFT, 2–15 Hz peak ≥ 6 dB above
-  floor, amplitude ≥ 5 %, confidence formula, evidence string.
+  Write `src/detect/flicker.ts`: darkness guard, detrend, 100 Hz resample, FFT, search capped at
+  `min(15, fps/2 − 1)` Hz, amplitude ≥ 5 %, mains alias check (100/120 Hz at measured fps, halve confidence
+  if within 0.5 Hz), evidence string.
   _Requirements: 5.3_
 
 - [ ] **12. Property tests for flicker**
-  Write `test/flicker.test.ts`: all seven properties from design §8.4.
+  Write `test/flicker.test.ts`: all nine properties from design §8.4, including fps-limited band edge,
+  above-band rejection at fps=120, and the mains alias property.
   _Requirements: 5.3_
 
 - [ ] **13. Verify all detector tests pass**
   Run `npm test`. All properties must pass with 0 failures before proceeding.
   _Requirements: 2.1, 3.1, 4.1, 5.3_
 
+- [ ] **14. Add agent hook for automatic test runs**
+  Write `.kiro/agents/test-on-detect-change.md`: a Kiro agent hook that runs `npm test` whenever any file
+  under `src/detect/` or `test/` is modified, so detector regressions are caught immediately.
+  _Requirements: 2.1, 3.1, 4.1, 5.3_
+
 ---
 
 ## Day 1 (continued) — Capture and WAV encoding
 
-- [ ] **14. Implement microphone capture**
+- [ ] **15. Implement microphone capture**
   Write `src/sense/mic.ts`: `getUserMedia` with all processing disabled, collect PCM into `Float32Array`,
-  expose `AnalyserNode`, return `AudioCapture` on stop.
+  expose `AnalyserNode`, record for 15 seconds, return `AudioCapture` on stop.
   _Requirements: 1.1_
 
-- [ ] **15. Implement camera capture**
+- [ ] **16. Implement camera capture**
   Write `src/sense/camera.ts`: `getUserMedia({ video })`, `requestVideoFrameCallback` with
-  `requestAnimationFrame` fallback, canvas brightness sampling of centre 25 % region, return `BrightnessCapture`.
+  `requestAnimationFrame` fallback, canvas brightness sampling of centre 25 % region, compute measured `fps`,
+  return `BrightnessCapture` (brightness, timestamps, fps).
   _Requirements: 5.1_
 
-- [ ] **16. Implement WAV encoder**
+- [ ] **17. Implement WAV encoder**
   Write `src/sense/wav.ts`: downsample to 16 kHz mono, write PCM WAV header, return `Uint8Array`.
   _Requirements: 6.1_
 
@@ -85,68 +99,68 @@ Build order: pure detectors and their tests first (no browser needed), then capt
 
 ## Day 2 — Spirit Box, UI, Case Files, hosting
 
-- [ ] **17. Implement Spirit Box**
+- [ ] **18. Implement Spirit Box**
   Write `src/spirit/index.ts`: Firebase AI Logic init, `consult(wav, findings)`, prompt from design §4,
   `responseSchema`, `gemini-3.5-flash` with `gemini-3.5-flash-lite` fallback on HTTP 429, missing-config
   guard, `ELECTRICAL_SAFETY` constant exported from this module.
   _Requirements: 6.1, 6.2, 6.3, 6.4, 7.1_
 
-- [ ] **18. Implement Case Files storage**
+- [ ] **19. Implement Case Files storage**
   Write `src/cases/index.ts`: `saveCase`, `loadCases`, `deleteCase` with `try/catch`, serialised under
   `"poltergeist:cases"` in `localStorage`.
   _Requirements: 8.1, 8.2, 8.3_
 
-- [ ] **19. Build the Spectrogram component**
+- [ ] **20. Build the Spectrogram component**
   Write `src/ui/Spectrogram.tsx`: canvas fed from `AnalyserNode` via `requestAnimationFrame`, green-on-black,
   frequency axis labelled, ≥ 10 fps.
   _Requirements: 1.1_
 
-- [ ] **20. Build the BrightnessGraph component**
+- [ ] **21. Build the BrightnessGraph component**
   Write `src/ui/BrightnessGraph.tsx`: canvas line graph of live brightness series, updated each frame.
   _Requirements: 5.1_
 
-- [ ] **21. Build the FindingCard component**
+- [ ] **22. Build the FindingCard component**
   Write `src/ui/FindingCard.tsx`: detected / not-detected states, expandable evidence line,
   `ELECTRICAL_SAFETY` text for `kind: "hum"` or `kind: "flicker"` when `detected: true`.
   _Requirements: 2.2, 5.4, 7.1_
 
-- [ ] **22. Build the Reading component**
+- [ ] **23. Build the Reading component**
   Write `src/ui/Reading.tsx`: "Consult" button, loading state, `SpiritReading` text, `speechSynthesis` at
   pitch < 1.0 and rate < 0.8, 3 s timeout fallback to text-only display.
   _Requirements: 6.1, 6.2, 6.3_
 
-- [ ] **23. Build the Kit component**
-  Write `src/ui/Kit.tsx`: EVP Recorder section (Record button, Spectrogram, FindingCards) and Ghost Light
-  section (Watch button, BrightnessGraph, FindingCard); room name input; orchestrate
+- [ ] **24. Build the Kit component**
+  Write `src/ui/Kit.tsx`: EVP Recorder section (Record button, 15 s countdown, Spectrogram, FindingCards) and
+  Ghost Light section (Watch button, BrightnessGraph, FindingCard); room name input; orchestrate
   capture → detect → save → Reading flow; inline permission error messages.
   _Requirements: 1.1, 1.2, 5.1, 5.2, 8.1_
 
-- [ ] **24. Build the CaseFiles component**
+- [ ] **25. Build the CaseFiles component**
   Write `src/ui/CaseFiles.tsx`: load from storage, group by room, sort newest-first, tap-to-expand detail
   view, delete with confirmation, empty-state message.
   _Requirements: 8.2, 8.3_
 
-- [ ] **25. Wire App.tsx**
+- [ ] **26. Wire App.tsx**
   Write `src/App.tsx`: tab navigation between Kit and Case Files, Firebase app initialisation, pass app
   instance to Spirit Box module.
   _Requirements: 1.1, 5.1, 6.3_
 
-- [ ] **26. Configure Firebase Hosting**
+- [ ] **27. Configure Firebase Hosting**
   Write `firebase.json` with `Permissions-Policy` header and SPA rewrite rule. Write `.firebaserc` with
   project `talkthrough-hybrid`.
   _Requirements: 10.1_
 
-- [ ] **27. Add Docker support**
+- [ ] **28. Add Docker support**
   Write `docker-compose.yml` and nginx config serving `dist/` on port 3000 with `Permissions-Policy` and
   a `Content-Security-Policy` permitting Firebase and Google APIs.
   _Requirements: 10.2_
 
-- [ ] **28. Environment and secrets setup**
+- [ ] **29. Environment and secrets setup**
   Write `.env.local.example` listing all required Firebase keys and reCAPTCHA site key. Add `.env.local` to
   `.gitignore`. Document setup in `README.md`.
   _Requirements: 6.3, 9.1_
 
-- [ ] **29. End-to-end smoke test**
+- [ ] **30. End-to-end smoke test**
   Run `npm run dev`, perform one EVP and one Ghost Light session, confirm findings appear, Spirit Box
   responds, and Case Files saves and displays the investigation.
   _Requirements: 1.1, 2.1, 3.1, 4.1, 5.1, 5.3, 6.1, 8.1_
