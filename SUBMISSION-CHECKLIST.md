@@ -15,6 +15,14 @@ From the organisers' "stand out from the graveyard" update and the rules.
 - [ ] Video shows a spec, a hook and a steering doc on screen.
 - [ ] `/.kiro` at repo root, not in `.gitignore`.
 
+## Judges' scoring (five criteria, equal weight)
+Potential impact · Technological implementation (how well Kiro is used, a thoughtful AI-development strategy) ·
+Design (complete and polished, not a proof of concept) · Innovation · Presentation (end to end, clear pitch).
+- [ ] Show the process, not just the result: spec loop, steering, hooks, and "where Kiro surprised us"
+      (`KIRO-JOURNAL.md`).
+- [ ] Breadth across Kiro capabilities: CLI, steering, specs, hooks, PBT, plus a custom power and an MCP server.
+- [ ] Simple and focused: four tools, one button per screen; cut anything that isn't finished.
+
 ## Repo
 - [ ] Public on GitHub, open-source license visible in About.
 - [ ] No keys in code: Firebase config only in `.env.local` (git-ignored); `.env.example` committed. Scan history before

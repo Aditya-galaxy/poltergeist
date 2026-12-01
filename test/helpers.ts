@@ -87,6 +87,9 @@ export function pinkNoise(
 
 /** Click train: sharp Gaussian pulses repeating at intervalSec ± jitter fraction.
  *  Uses a simple seeded PRNG so the jitter is deterministic given the same seed.
+ *
+ *  Returns `{ signal, times }` where `times` are the exact click timestamps in seconds.
+ *  Callers that only need the signal can destructure: `const { signal } = clickTrain(...)`.
  */
 export function clickTrain(
   intervalSec: number,
@@ -95,7 +98,7 @@ export function clickTrain(
   sampleRate: number,
   amplitude = 0.9,
   seed = 0xcafebabe,
-): Float32Array {
+): { signal: Float32Array; times: number[] } {
   // Estimate required duration
   const totalSec = count * intervalSec * 1.5 + 1;
   const n = Math.round(totalSec * sampleRate);
@@ -113,8 +116,10 @@ export function clickTrain(
   const sigma = Math.round(sampleRate * 0.002);
   const halfW = Math.round(3 * sigma);
 
+  const times: number[] = [];
   let t = Math.round(0.1 * sampleRate); // first click at 100 ms
   for (let c = 0; c < count; c++) {
+    times.push(t / sampleRate);
     // Add Gaussian pulse at sample t
     for (let d = -halfW; d <= halfW; d++) {
       const s = t + d;
@@ -126,7 +131,41 @@ export function clickTrain(
     const variation = jitter > 0 ? (rand() * 2 - 1) * jitter * intervalSec : 0;
     t += Math.round((intervalSec + variation) * sampleRate);
   }
-  return out;
+  return { signal: out, times };
+}
+
+/** Compute the realised jitter ratio stddev(intervals)/median(intervals) from click times.
+ *  Returns 0 for fewer than 2 clicks.
+ */
+export function realisedJitter(times: number[]): number {
+  if (times.length < 2) return 0;
+  const intervals: number[] = [];
+  for (let i = 1; i < times.length; i++) intervals.push(times[i] - times[i - 1]);
+  const sorted = [...intervals].sort((a, b) => a - b);
+  const mid = sorted.length >> 1;
+  const med =
+    sorted.length % 2 === 0
+      ? (sorted[mid - 1] + sorted[mid]) / 2
+      : sorted[mid];
+  if (med <= 0) return 1;
+  const mean = intervals.reduce((a, b) => a + b, 0) / intervals.length;
+  const variance =
+    intervals.reduce((a, b) => a + (b - mean) ** 2, 0) / intervals.length;
+  return Math.sqrt(variance) / med;
+}
+
+/** Compute the median inter-click interval from click times.
+ *  Returns 0 for fewer than 2 clicks.
+ */
+export function realisedMedianInterval(times: number[]): number {
+  if (times.length < 2) return 0;
+  const intervals: number[] = [];
+  for (let i = 1; i < times.length; i++) intervals.push(times[i] - times[i - 1]);
+  const sorted = [...intervals].sort((a, b) => a - b);
+  const mid = sorted.length >> 1;
+  return sorted.length % 2 === 0
+    ? (sorted[mid - 1] + sorted[mid]) / 2
+    : sorted[mid];
 }
 
 /** Brightness wave: a sinusoidal brightness series at freqHz with ampPct percent amplitude
