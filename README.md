@@ -31,7 +31,7 @@ room, a flickering bulb) that run through exactly the same detectors.
 ```bash
 npm install
 npm run dev        # http://localhost:5173
-npm test           # 51 tests, mostly fast-check properties
+npm test           # 52 tests, mostly fast-check properties
 ```
 
 Or with Docker (runs the tests, then serves the build on port 3000):
