@@ -15,7 +15,7 @@ export function CaseFiles({ cases, onClose }: { cases: CaseFile[]; onClose: () =
             <li key={c.id}>
               <div className="case-head"><b>{c.room}</b><span>{when(c.at)}</span></div>
               <p>{found.length ? found.map((f) => KIND[f.kind].title).join(", ") : "Quiet: nothing found"}
-                <span className="tool">{c.tool === "evp" ? " · EVP Recorder" : " · Ghost Light"}</span></p>
+                <span className="case-tool">{c.tool === "evp" ? " · EVP Recorder" : " · Ghost Light"}</span></p>
               {c.reading && <p className="said">“{c.reading.summary}”</p>}
             </li>
           );

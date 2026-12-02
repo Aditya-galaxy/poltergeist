@@ -14,6 +14,7 @@
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--ink); color: var(--text); }
+html { scrollbar-color: #2c2838 transparent; }
 body {
   font: 17px/1.5 Inter, system-ui, sans-serif;
   background:
@@ -132,7 +133,7 @@ button:focus-visible, input:focus-visible, summary:focus-visible { outline: 3px 
 .case-head { display: flex; justify-content: space-between; color: var(--muted); }
 .case-head b { color: var(--text); }
 .cases p { margin: 6px 0 0; }
-.cases .tool { color: var(--muted); font-size: 14px; }
+.cases .case-tool { color: var(--muted); font-size: 14px; }
 .cases .said { color: var(--ghost); font-style: italic; }
 .empty { color: var(--muted); }
 

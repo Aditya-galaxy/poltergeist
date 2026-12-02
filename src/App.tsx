@@ -79,11 +79,11 @@ export default function App() {
     return () => clearInterval(id);
   }, [phase]);
 
-  function finish(t: Tool, found: Finding[]) {
+  function finish(t: Tool, found: Finding[], where: string) {
     setAnalyser(null); setVideo(null); setLive(null); stopRef.current = null;
     // Count earlier visits before saving this one, so "it came back" means a previous case.
     const before = cases;
-    const c: CaseFile = { id: crypto.randomUUID(), at: Date.now(), room: room.trim() || "Somewhere", tool: t, findings: found };
+    const c: CaseFile = { id: crypto.randomUUID(), at: Date.now(), room: where.trim() || "Somewhere", tool: t, findings: found };
     caseRef.current = c;
     setCases(saveCase(c));
     setFindings(found);
@@ -94,13 +94,13 @@ export default function App() {
     setLine(n ? SAY.found(n) : t === "light" ? SAY.steady : SAY.quiet);
     setPhase("result");
   }
-  function analyseAudio({ samples, sampleRate }: AudioCapture) {
+  function analyseAudio({ samples, sampleRate }: AudioCapture, where: string) {
     if (samples.length < sampleRate * 4) { setLine(SAY.tooShort); setMood("calm"); setAnalyser(null); setPhase("home"); return; }
     wavRef.current = encodeWav(samples, sampleRate);
-    finish("evp", [detectHum(samples, sampleRate), detectWhine(samples, sampleRate), detectDrip(samples, sampleRate)]);
+    finish("evp", [detectHum(samples, sampleRate), detectWhine(samples, sampleRate), detectDrip(samples, sampleRate)], where);
   }
 
-  function analyseLight({ brightness, timestamps, fps }: BrightnessCapture) {
+  function analyseLight({ brightness, timestamps, fps }: BrightnessCapture, where: string) {
     wavRef.current = undefined;
     // A hidden or throttled page gets too few frames to see a flicker; say so rather than call the light steady.
     if (fps < 8 || brightness.length < 40) {
@@ -108,10 +108,10 @@ export default function App() {
       setLine(SAY.slowCamera); setMood("calm"); setPhase("home");
       return;
     }
-    finish("light", [detectFlicker(Float32Array.from(brightness), Float32Array.from(timestamps), fps)]);
+    finish("light", [detectFlicker(Float32Array.from(brightness), Float32Array.from(timestamps), fps)], where);
   }
 
-  async function listen(sampleUrl?: string) {
+  async function listen(sampleUrl?: string, where = room) {
     speechSynthesis?.cancel();
     setTool("evp");
     try {
@@ -122,7 +122,7 @@ export default function App() {
       setLine(SAY.listening); setMood("thinking");
       setPhase("running");
       let done = false;
-      stopRef.current = async () => { if (done) return; done = true; analyseAudio(await s.stop()); };
+      stopRef.current = async () => { if (done) return; done = true; analyseAudio(await s.stop(), where); };
       // A sample ends on its own; judge it as soon as it has finished playing.
       if (sample) void sample.done.then(() => stopRef.current?.());
     } catch {
@@ -130,7 +130,7 @@ export default function App() {
     }
   }
 
-  async function watch(sampleUrl?: string) {
+  async function watch(sampleUrl?: string, where = room) {
     speechSynthesis?.cancel();
     setTool("light");
     try {
@@ -140,7 +140,7 @@ export default function App() {
       setLine(SAY.watching); setMood("thinking");
       setPhase("running");
       let done = false;
-      stopRef.current = async () => { if (done) return; done = true; analyseLight(await s.stop()); };
+      stopRef.current = async () => { if (done) return; done = true; analyseLight(await s.stop(), where); };
     } catch {
       setLine(SAY.noCamera); setMood("alert");
     }
@@ -203,7 +203,7 @@ export default function App() {
             <p>No haunting handy? Try one of ours:</p>
             <div className="chips">
               {SAMPLES.map((s) => (
-                <button key={s.label} className="chip" onClick={() => { setRoom(s.room); if (s.tool === "evp") void listen(s.url); else void watch(s.url); }}>
+                <button key={s.label} className="chip" onClick={() => { setRoom(s.room); if (s.tool === "evp") void listen(s.url, s.room); else void watch(s.url, s.room); }}>
                   {s.label}
                 </button>
               ))}
@@ -224,7 +224,7 @@ export default function App() {
 
       {phase === "result" && (
         <main className="result">
-          <Findings findings={findings} returns={(f) => returns(previous, room, f.kind)} />
+          <Findings findings={findings} returns={(f) => returns(previous, caseRef.current?.room ?? room, f.kind)} />
           {reading && (
             <section className="reading">
               <p className="summary">{reading.summary}</p>
