@@ -50,6 +50,33 @@ problems and Kiro revised all three spec files (commit `e1f4f41`):
 - **Long headless runs get throttled.** A small wrapper resumes the same Kiro session after a pause, so a throttle
   costs a minute, not the context.
 
+## What Kiro built, and what was finished without it
+
+Honest accounting. Kiro's free plan has 50 credits a month; they ran out on 2 Dec in the middle of task 18.
+
+**Built with Kiro (CLI, headless):** steering review loop, the whole spec (requirements, design, tasks), the three
+hooks, the project scaffold, all four detectors with their property tests (tasks 1–14), microphone and camera capture
+and the WAV encoder (tasks 15–17), and the first part of the Spirit Box (the fixed safety constant, `validateReading`,
+the Firebase setup).
+
+**Finished without Kiro** (by hand, with another AI coding assistant, following the same spec and steering): the
+rest of the Spirit Box (Mortimer's prompt, model fallback), Case Files, the React UI, sample hauntings, hosting and
+Docker. Kiro's half-written Firebase file was rewritten: it had two type errors and a base64 conversion that spread
+240,000 bytes into one function call, which overflows the stack on a 15-second clip.
+
+## Bugs the browser found that the properties had missed
+
+- **Brightness units.** Camera capture reported brightness 0–1; the detector's darkness guard assumed 0–255, so every
+  real capture looked like darkness. The camera now reports 0–255, as the design says.
+- **Flicker frequency scaling.** The detector stretched the capture onto a power-of-two grid but told the FFT the
+  rate was a fixed 100 Hz. With the 10 s captures the original properties used, that was only ~2 % off; a 4 s capture
+  at 24 fps reported a 3 Hz flicker as 2.3 Hz. A new property (any length 4–10 s, any 24–60 fps, frequency within
+  0.3 Hz) fails on the old code and passes on the fix. This is very likely the root of the earlier "alias at 5.1 Hz
+  instead of 10 Hz", which had been worked around in a test instead.
+- **Throttled frames.** A hidden or background tab delivers a handful of video frames a second. Sample videos are now
+  measured by stepping through their frames at their own media times (exact anywhere), and the live camera refuses
+  to judge below 8 fps instead of calling a flickering light steady.
+
 ## Progress
 
 | Step | Commit |
@@ -57,5 +84,6 @@ problems and Kiro revised all three spec files (commit `e1f4f41`):
 | Steering + first spec | `e0db947` |
 | Spec revised after review | `e1f4f41` |
 | Scaffold, hooks, detectors (21/35 green) | `67f1f31` |
-| Detector fixes (31/35) | next |
-| Detectors 34/35, mischief steering | next |
+| Detector fixes, then 34/35, then 35/35 | `5dcd1e9` and earlier |
+| Capture: camera, WAV, mic (Kiro) | tasks 15–17 |
+| Spirit Box, Case Files, UI, samples, hosting (without Kiro) | `448523e` onward |

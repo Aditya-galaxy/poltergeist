@@ -102,68 +102,68 @@ Build order: pure detectors and their tests first (no browser needed), then capt
 
 ## Day 2 — Spirit Box, UI, Case Files, hosting
 
-- [ ] **18. Implement Spirit Box**
+- [x] **18. Implement Spirit Box** _(finished without Kiro after the monthly credit limit; see KIRO-JOURNAL.md)_
   Write `src/spirit/index.ts`: Firebase AI Logic init, `consult(wav, findings)`, prompt from design §4,
   `responseSchema`, `gemini-3.5-flash` with `gemini-3.5-flash-lite` fallback on HTTP 429, missing-config
   guard, `ELECTRICAL_SAFETY` constant exported from this module.
   _Requirements: 6.1, 6.2, 6.3, 6.4, 7.1_
 
-- [ ] **19. Implement Case Files storage**
+- [x] **19. Implement Case Files storage** _(finished without Kiro after the monthly credit limit; see KIRO-JOURNAL.md)_
   Write `src/cases/index.ts`: `saveCase`, `loadCases`, `deleteCase` with `try/catch`, serialised under
   `"poltergeist:cases"` in `localStorage`.
   _Requirements: 8.1, 8.2, 8.3_
 
-- [ ] **20. Build the Spectrogram component**
+- [x] **20. Build the Spectrogram component** _(finished without Kiro after the monthly credit limit; see KIRO-JOURNAL.md)_
   Write `src/ui/Spectrogram.tsx`: canvas fed from `AnalyserNode` via `requestAnimationFrame`, green-on-black,
   frequency axis labelled, ≥ 10 fps.
   _Requirements: 1.1_
 
-- [ ] **21. Build the BrightnessGraph component**
+- [x] **21. Build the BrightnessGraph component** _(finished without Kiro after the monthly credit limit; see KIRO-JOURNAL.md)_
   Write `src/ui/BrightnessGraph.tsx`: canvas line graph of live brightness series, updated each frame.
   _Requirements: 5.1_
 
-- [ ] **22. Build the FindingCard component**
+- [x] **22. Build the FindingCard component** _(finished without Kiro after the monthly credit limit; see KIRO-JOURNAL.md)_
   Write `src/ui/FindingCard.tsx`: detected / not-detected states, expandable evidence line,
   `ELECTRICAL_SAFETY` text for `kind: "hum"` or `kind: "flicker"` when `detected: true`.
   _Requirements: 2.2, 5.4, 7.1_
 
-- [ ] **23. Build the Reading component**
+- [x] **23. Build the Reading component** _(finished without Kiro after the monthly credit limit; see KIRO-JOURNAL.md)_
   Write `src/ui/Reading.tsx`: "Consult" button, loading state, `SpiritReading` text, `speechSynthesis` at
   pitch < 1.0 and rate < 0.8, 3 s timeout fallback to text-only display.
   _Requirements: 6.1, 6.2, 6.3_
 
-- [ ] **24. Build the Kit component**
+- [x] **24. Build the Kit component** _(finished without Kiro after the monthly credit limit; see KIRO-JOURNAL.md)_
   Write `src/ui/Kit.tsx`: EVP Recorder section (Record button, 15 s countdown, Spectrogram, FindingCards) and
   Ghost Light section (Watch button, BrightnessGraph, FindingCard); room name input; orchestrate
   capture → detect → save → Reading flow; inline permission error messages.
   _Requirements: 1.1, 1.2, 5.1, 5.2, 8.1_
 
-- [ ] **25. Build the CaseFiles component**
+- [x] **25. Build the CaseFiles component** _(finished without Kiro after the monthly credit limit; see KIRO-JOURNAL.md)_
   Write `src/ui/CaseFiles.tsx`: load from storage, group by room, sort newest-first, tap-to-expand detail
   view, delete with confirmation, empty-state message.
   _Requirements: 8.2, 8.3_
 
-- [ ] **26. Wire App.tsx**
+- [x] **26. Wire App.tsx** _(finished without Kiro after the monthly credit limit; see KIRO-JOURNAL.md)_
   Write `src/App.tsx`: tab navigation between Kit and Case Files, Firebase app initialisation, pass app
   instance to Spirit Box module.
   _Requirements: 1.1, 5.1, 6.3_
 
-- [ ] **27. Configure Firebase Hosting**
+- [x] **27. Configure Firebase Hosting** _(finished without Kiro after the monthly credit limit; see KIRO-JOURNAL.md)_
   Write `firebase.json` with `Permissions-Policy` header and SPA rewrite rule. Write `.firebaserc` with
   project `talkthrough-hybrid`.
   _Requirements: 10.1_
 
-- [ ] **28. Add Docker support**
+- [x] **28. Add Docker support** _(finished without Kiro after the monthly credit limit; see KIRO-JOURNAL.md)_
   Write `docker-compose.yml` and nginx config serving `dist/` on port 3000 with `Permissions-Policy` and
   a `Content-Security-Policy` permitting Firebase and Google APIs.
   _Requirements: 10.2_
 
-- [ ] **29. Environment and secrets setup**
+- [x] **29. Environment and secrets setup** _(finished without Kiro after the monthly credit limit; see KIRO-JOURNAL.md)_
   Write `.env.local.example` listing all required Firebase keys and reCAPTCHA site key. Add `.env.local` to
   `.gitignore`. Document setup in `README.md`.
   _Requirements: 6.3, 9.1_
 
-- [ ] **30. End-to-end smoke test**
+- [x] **30. End-to-end smoke test** _(finished without Kiro after the monthly credit limit; see KIRO-JOURNAL.md)_
   Run `npm run dev`, perform one EVP and one Ghost Light session, confirm findings appear, Spirit Box
   responds, and Case Files saves and displays the investigation.
   _Requirements: 1.1, 2.1, 3.1, 4.1, 5.1, 5.3, 6.1, 8.1_

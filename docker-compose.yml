@@ -1,0 +1,17 @@
+# Run Poltergeist with one command: docker compose up --build, then open http://localhost:3000
+# Keys are optional: without a .env file the detectors and samples work and Mortimer says he isn't set up.
+# The microphone and camera need a secure context: localhost works; another host needs HTTPS.
+services:
+  poltergeist:
+    build:
+      context: .
+      args:
+        VITE_FIREBASE_API_KEY: ${VITE_FIREBASE_API_KEY:-}
+        VITE_FIREBASE_AUTH_DOMAIN: ${VITE_FIREBASE_AUTH_DOMAIN:-}
+        VITE_FIREBASE_PROJECT_ID: ${VITE_FIREBASE_PROJECT_ID:-}
+        VITE_FIREBASE_STORAGE_BUCKET: ${VITE_FIREBASE_STORAGE_BUCKET:-}
+        VITE_FIREBASE_MESSAGING_SENDER_ID: ${VITE_FIREBASE_MESSAGING_SENDER_ID:-}
+        VITE_FIREBASE_APP_ID: ${VITE_FIREBASE_APP_ID:-}
+        VITE_RECAPTCHA_ENTERPRISE_SITE_KEY: ${VITE_RECAPTCHA_ENTERPRISE_SITE_KEY:-}
+    ports:
+      - "3000:3000"
