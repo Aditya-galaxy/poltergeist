@@ -60,7 +60,10 @@ export async function startRecording(): Promise<RecordingSession> {
 
   const autoStopId = setTimeout(() => flush(), autoStopMs);
 
+  let flushed = false;
   function flush(): void {
+    if (flushed) return;
+    flushed = true;
     clearTimeout(autoStopId);
     processor.disconnect();
     analyser.disconnect();

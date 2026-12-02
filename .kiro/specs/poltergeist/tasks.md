@@ -83,18 +83,18 @@ Build order: pure detectors and their tests first (no browser needed), then capt
 
 ## Day 1 (continued) — Capture and WAV encoding
 
-- [ ] **15. Implement microphone capture**
+- [x] **15. Implement microphone capture**
   Write `src/sense/mic.ts`: `getUserMedia` with all processing disabled, collect PCM into `Float32Array`,
   expose `AnalyserNode`, record for 15 seconds, return `AudioCapture` on stop.
   _Requirements: 1.1_
 
-- [ ] **16. Implement camera capture**
+- [x] **16. Implement camera capture**
   Write `src/sense/camera.ts`: `getUserMedia({ video })`, `requestVideoFrameCallback` with
   `requestAnimationFrame` fallback, canvas brightness sampling of centre 25 % region, compute measured `fps`,
   return `BrightnessCapture` (brightness, timestamps, fps).
   _Requirements: 5.1_
 
-- [ ] **17. Implement WAV encoder**
+- [x] **17. Implement WAV encoder**
   Write `src/sense/wav.ts`: downsample to 16 kHz mono, write PCM WAV header, return `Uint8Array`.
   _Requirements: 6.1_
 
