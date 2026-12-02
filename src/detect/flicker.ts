@@ -1,9 +1,6 @@
 import { magnitudeSpectrum, median, clamp } from "./fft.ts";
 import type { Finding } from "./types.ts";
 
-// Hann window coherent gain correction: amplitude = 4 * 10^(peakDb/20).
-// See fft.ts comments; factor of 4 = 2 (one-sided) × 2 (Hann CG = 0.5).
-const HANN_CORRECTION = 4;
 
 /** Detects light flicker: a periodic brightness oscillation (2–15 Hz) in a camera feed.
  *
@@ -100,6 +97,15 @@ export function detectFlicker(
     }
   }
 
+  // A real flicker is a local peak. If the spectrum is still rising just outside the band, the "peak" at the band edge
+  // is leakage from a slower (or faster) wave, such as someone's hand moving or the camera adjusting exposure.
+  if (
+    (peakBin === loBin && peakBin > 0 && magnitudes[peakBin - 1] > peakDb) ||
+    (peakBin === hiBin && peakBin + 1 < magnitudes.length && magnitudes[peakBin + 1] > peakDb)
+  ) {
+    return { kind: "flicker", detected: false, confidence: 0, evidence: "" };
+  }
+
   const subRange = magnitudes.slice(loBin, hiBin + 1);
   const noiseFloor = median(subRange);
 
@@ -107,8 +113,12 @@ export function detectFlicker(
     return { kind: "flicker", detected: false, confidence: 0, evidence: "" };
   }
 
-  // Amplitude with Hann correction
-  const ampLinear = HANN_CORRECTION * Math.pow(10, peakDb / 20);
+  // Amplitude from the energy of the whole Hann main lobe (peak ± 2 bins), not the peak bin alone: a flicker that
+  // falls between two bins reads up to ~15 % low in its tallest bin (scalloping loss), which let a 6 % flicker
+  // measure under the 5 % threshold. For a Hann window, sum((|X_k|/N)^2) over the lobe = A^2 * 3/32.
+  let lobe = 0;
+  for (let k = Math.max(0, peakBin - 2); k <= Math.min(magnitudes.length - 1, peakBin + 2); k++) lobe += Math.pow(10, magnitudes[k] / 10);
+  const ampLinear = Math.sqrt((32 / 3) * lobe);
   const ampPercent = (ampLinear / mean) * 100;
 
   if (ampPercent < 5) {

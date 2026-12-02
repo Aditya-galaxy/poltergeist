@@ -180,3 +180,25 @@ describe("detectFlicker reports the true frequency for any capture length", () =
     assert.ok(detectFlicker(brightness, timestamps, 30).detected);
   });
 });
+
+// Found by a rare property failure (11.76 Hz at 6 % amplitude, 120 fps, not detected): the amplitude was read from
+// the tallest bin only, which is up to ~15 % low when the flicker falls between two bins.
+describe("detectFlicker measures amplitude wherever the frequency falls", () => {
+  it("reports a 6–30 % flicker's amplitude within 1.5 points, between bins or on them", () => {
+    fc.assert(
+      fc.property(
+        fc.float({ min: fr(2.5), max: fr(14), noNaN: true }),
+        fc.float({ min: fr(6), max: fr(30), noNaN: true }),
+        (freq, amp) => {
+          const { brightness, timestamps } = brightnessWave(freq, amp, MEAN, 10, 120);
+          const f = detectFlicker(brightness, timestamps, 120);
+          assert.ok(f.detected, `not detected: ${freq.toFixed(2)} Hz at ${amp.toFixed(1)} %`);
+          const reported = parseFloat(f.evidence.split(",")[1]);
+          assert.ok(Math.abs(reported - amp) <= 1.5, `reported ${reported} % for ${amp.toFixed(1)} % at ${freq.toFixed(2)} Hz`);
+          return true;
+        },
+      ),
+      { numRuns: 200 },
+    );
+  });
+});

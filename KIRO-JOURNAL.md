@@ -77,6 +77,13 @@ Docker. Kiro's half-written Firebase file was rewritten: it had two type errors 
   measured by stepping through their frames at their own media times (exact anywhere), and the live camera refuses
   to judge below 8 fps instead of calling a flickering light steady.
 
+- **A rare property failure: amplitude between bins.** About one run in twenty, "detects a 2–15 Hz wave" failed at
+  11.76 Hz and 6 % amplitude. The detector read amplitude from the tallest FFT bin only, which is up to ~15 % low when
+  the flicker falls between two bins (Hann scalloping), so a 6 % flicker measured under the 5 % threshold. It now
+  sums the energy of the whole main lobe (exact on a bin, flat between bins), with a new 200-case property for
+  amplitude accuracy. That in turn exposed leakage: a 1.67 Hz wave below the band lit up the 2 Hz edge bin, so a
+  peak now has to be a local maximum, not a band edge that keeps rising outside the band.
+
 ## Progress
 
 | Step | Commit |
