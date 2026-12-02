@@ -5,7 +5,7 @@
 // No imports from detect/, spirit/, or cases/ — this module is pure capture.
 
 export interface BrightnessCapture {
-  /** Brightness values in [0, 1], one per frame. */
+  /** Brightness values in 0..255 (mean luminance of the centre region), one per frame. */
   brightness: number[];
   /** Timestamp of each frame in seconds, starting near 0. */
   timestamps: number[];
@@ -14,6 +14,10 @@ export interface BrightnessCapture {
 }
 
 export interface CameraSession {
+  /** The playing video, so the UI can show what the Ghost Light is looking at. */
+  video: HTMLVideoElement;
+  /** Brightness so far, one value per frame (live, for the graph). */
+  live: number[];
   /** Stop the session early and collect results. */
   stop(): Promise<BrightnessCapture>;
 }
@@ -23,13 +27,15 @@ export interface CameraSession {
  *  whatever the browser provides if unavailable. Exposure and white-balance
  *  are left at the browser default — we only need relative brightness.
  */
-export async function startCamera(): Promise<CameraSession> {
-  const stream = await navigator.mediaDevices.getUserMedia({
-    video: { facingMode: { ideal: "environment" } },
-  });
+/** Starts the rear camera, or plays a sample video (`sampleUrl`) through exactly the same measurement. */
+export async function startCamera(sampleUrl?: string): Promise<CameraSession> {
+  const stream = sampleUrl
+    ? undefined
+    : await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } } });
 
   const video = document.createElement("video");
-  video.srcObject = stream;
+  if (stream) video.srcObject = stream;
+  else { video.src = sampleUrl!; video.loop = true; }
   video.muted = true;
   video.playsInline = true;
   await video.play();
@@ -52,7 +58,7 @@ export async function startCamera(): Promise<CameraSession> {
   const autoStopMs = 10_000;
   const autoStopId = setTimeout(() => flush(), autoStopMs);
 
-  function sampleFrame(): void {
+  function sampleFrame(at = performance.now() / 1000): void {
     const vw = video.videoWidth;
     const vh = video.videoHeight;
     if (vw === 0 || vh === 0) return;
@@ -72,10 +78,10 @@ export async function startCamera(): Promise<CameraSession> {
     const pixels = rw * rh;
     for (let i = 0; i < data.length; i += 4) {
       // Perceived luminance weights (ITU-R BT.709)
-      sum += (data[i]! * 0.2126 + data[i + 1]! * 0.7152 + data[i + 2]! * 0.0722) / 255;
+      sum += data[i]! * 0.2126 + data[i + 1]! * 0.7152 + data[i + 2]! * 0.0722; // 0..255, as the detector expects
     }
     brightness.push(sum / pixels);
-    timestamps.push(performance.now() / 1000);
+    timestamps.push(at);
   }
 
   function flush(): void {
@@ -90,7 +96,7 @@ export async function startCamera(): Promise<CameraSession> {
       );
     }
     video.pause();
-    stream.getTracks().forEach((t) => t.stop());
+    stream?.getTracks().forEach((t) => t.stop());
 
     const n = brightness.length;
     const fps =
@@ -105,9 +111,27 @@ export async function startCamera(): Promise<CameraSession> {
     resolveStop({ brightness, timestamps: normTs, fps });
   }
 
-  // Use requestVideoFrameCallback when available for accurate per-frame timing,
-  // fall back to requestAnimationFrame.
-  if ("requestVideoFrameCallback" in video) {
+  if (sampleUrl) {
+    // A sample file is measured by stepping through its frames at real-time pace, using each frame's own media time.
+    // Frame callbacks are throttled in background tabs and hidden panes; seeking is not, so the result is exact.
+    video.pause();
+    const SAMPLE_FPS = 30;
+    const t0 = performance.now();
+    void (async () => {
+      for (let i = 0; !flushed && i < SAMPLE_FPS * 10; i++) {
+        const at = i / SAMPLE_FPS;
+        await new Promise<void>((resolve) => {
+          video.addEventListener("seeked", () => resolve(), { once: true });
+          video.currentTime = Math.min(at, Math.max(0, (video.duration || 10) - 0.001));
+        });
+        if (flushed) break;
+        sampleFrame(at);
+        const wait = t0 + at * 1000 - performance.now();
+        if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+      }
+    })();
+  } else if ("requestVideoFrameCallback" in video) {
+    // Live camera: requestVideoFrameCallback gives one callback per real frame; requestAnimationFrame is the fallback.
     function rvfcLoop(): void {
       if (flushed) return;
       sampleFrame();
@@ -131,5 +155,5 @@ export async function startCamera(): Promise<CameraSession> {
     rafId = requestAnimationFrame(rafLoop);
   }
 
-  return { stop: () => { flush(); return stopPromise; } };
+  return { video, live: brightness, stop: () => { flush(); return stopPromise; } };
 }

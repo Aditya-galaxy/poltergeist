@@ -150,3 +150,33 @@ describe("detectFlicker", () => {
     );
   });
 });
+
+// Found in the browser, not by the original properties: they only used 10 s captures, where resampling to a
+// power-of-two grid happened to be ~2 % off. Real captures stop early or drop frames, so the length varies.
+describe("detectFlicker reports the true frequency for any capture length", () => {
+  it("finds a 3–9 Hz flicker within 0.3 Hz for 4–10 s captures at 24–60 fps", () => {
+    fc.assert(
+      fc.property(
+        fc.float({ min: fr(3), max: fr(9), noNaN: true }),
+        fc.float({ min: fr(4), max: fr(10), noNaN: true }),
+        fc.integer({ min: 24, max: 60 }),
+        (freq, dur, fps) => {
+          fc.pre(freq < fps / 2 - 1);
+          const { brightness, timestamps } = brightnessWave(freq, 20, MEAN, dur, fps);
+          const f = detectFlicker(brightness, timestamps, fps);
+          assert.ok(f.detected, `not detected: ${freq.toFixed(2)} Hz, ${dur.toFixed(1)} s, ${fps} fps`);
+          const reported = parseFloat(f.evidence);
+          // The mains-alias rule may legitimately relabel; the frequency must still be right.
+          assert.ok(Math.abs(reported - freq) <= 0.3, `reported ${reported} Hz for ${freq.toFixed(2)} Hz (${dur.toFixed(1)} s, ${fps} fps)`);
+          return true;
+        },
+      ),
+      { numRuns: 60 },
+    );
+  });
+
+  it("works on camera-scale brightness (0–255) from a dim light", () => {
+    const { brightness, timestamps } = brightnessWave(6, 20, 40, 8, 30);
+    assert.ok(detectFlicker(brightness, timestamps, 30).detected);
+  });
+});

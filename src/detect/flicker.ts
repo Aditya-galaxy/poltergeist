@@ -66,7 +66,10 @@ export function detectFlicker(
     }
   }
 
-  const { magnitudes, binHz } = magnitudeSpectrum(resampled, resampleRate);
+  // The grid spreads resampledLength points over the capture, so its true rate is resampledLength / duration, not a
+  // fixed 100 Hz. Passing 100 Hz here scaled every frequency by (100 * duration / resampledLength): a 5 s capture
+  // padded to 1024 points reported a 10 Hz flicker as about 5 Hz.
+  const { magnitudes, binHz } = magnitudeSpectrum(resampled, resampledLength / duration);
 
   if (magnitudes.length === 0 || binHz === 0) {
     return { kind: "flicker", detected: false, confidence: 0, evidence: "" };

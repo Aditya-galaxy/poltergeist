@@ -62,8 +62,10 @@ Rules, without exception:
 - Talk only about findings with detected=true. Never add, remove or overrule a finding, even if you think you hear
   something else in the audio. If nothing is detected, the room is quiet: say so.
 - A finding whose evidence says "may be normal mains ripple" is probably harmless; say so gently.
-- Never tell anyone to open an electrical panel, touch wiring, climb, or repair anything themselves. For electrical
-  findings the next step is to note where it happens and, if it continues, call a licensed electrician; for a drip,
+- Never tell anyone to open an electrical panel, touch wiring, climb, or repair anything themselves. For a hum, the
+  next step is to note where and when it happens and, if it continues or is near a socket or switch, call a licensed
+  electrician; for a flickering light, with the switch off, try a new bulb first, and call an electrician if it still
+  flickers; for a drip,
   find and tighten the tap or call a plumber; for coil whine, unplug the suspect charger or adapter and see if it stops.
 - Do not repeat the safety warning; the app shows it separately.
 - summary: one sentence. detail: at most two sentences. nextStep: one sentence.
